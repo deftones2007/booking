@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบจองห้องพัก</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            background: #f5f5f5;
+        }
+
+        header {
+            background: #af291e;
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header h1 {
+            margin: 0;
+        }
+
+        nav button {
+            background: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .room-container {
+            display: flex;
+            flex-wrap: wrap;
+            padding: 20px;
+            gap: 20px;
+            justify-content: center;
+        }
+
+        .room-card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.2);
+            width: 200px;
+            padding: 10px;
+            text-align: center;
+        }
+
+        .room-card img {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            border-radius: 8px;
+        }
+
+        .room-card button {
+            background: #af291e;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            margin-top: 5px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:disabled,
+        .disabled-btn {
+            background-color: #ccc !important;
+            color: #666 !important;
+            cursor: not-allowed;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 100;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background: rgba(0, 0, 0, 0.5);
+        }
+
+        .modal-content {
+            background: white;
+            margin: 10% auto;
+            padding: 20px;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 400px;
+            position: relative;
+        }
+
+        .modal-content h3 {
+            margin-top: 0;
+        }
+
+        .modal-content span.close {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            font-size: 20px;
+            cursor: pointer;
+        }
+
+        input[type=number],
+        input[type=text],
+        input[type=email],
+        input[type=password] {
+            width: 100%;
+            padding: 5px;
+            margin-bottom: 10px;
+            box-sizing: border-box;
+        }
+
+        .btn {
+            background: #af291e;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+
+        #receiptText {
+            text-align: left;
+            line-height: 1.6;
+            font-size: 16px;
+            border-top: 1px dashed #ccc;
+            padding-top: 10px;
+        }
+
+        #receiptModal div.check {
+            font-size: 50px;
+            color: green;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>ระบบจองห้องพักต้นเห็ดรีสอร์ทออนไลน์</h1>
+        <nav>
+            <button onclick="showAuthModal()">Login/Signup</button>
+        </nav>
+    </header>
+
+    <div class="room-container" id="rooms"></div>
+
+    <!-- Modal รายละเอียดห้อง -->
+    <div id="detailModal" class="modal">
+        <div class="modal-content">
+            <span class="close" id="closeDetail">&times;</span>
+            <h3 id="roomName"></h3>
+            <img id="roomImg" src="" style="width:100%; border-radius:10px;">
+            <p>ราคา/ชั่วโมง: <span id="roomPrice"></span> บาท</p>
+            <p>สิ่งอำนวยความสะดวก: <span id="roomDetails"></span></p>
+            <label>จำนวนชั่วโมง: <input type="number" id="hours" value="1" min="1"></label>
+            <br><br>
+            <button onclick="bookRoom()" class="btn" id="bookBtn">จอง</button>
+        </div>
+    </div>
+
+    <!-- Modal ใบเสร็จ -->
+    <div id="receiptModal" class="modal">
+        <div class="modal-content" style="width:350px; border-radius:10px; padding:20px; text-align:center;">
+            <span id="closeReceipt" style="top:10px; right:15px; font-size:20px; cursor:pointer;">&times;</span>
+            <div class="check">&#10004;</div>
+            <h3 style="margin-bottom:10px;">การจองสำเร็จ!</h3>
+            <div id="receiptText"></div>
+            <button onclick="receiptModal.style.display='none'" class="btn" style="margin-top:15px;">ปิด</button>
+        </div>
+    </div>
+
+    <!-- Modal สำหรับ Sign In / Sign Up -->
+    <div id="authModal" class="modal">
+        <div class="modal-content" style="max-width:400px; text-align:left;">
+            <span class="close" id="closeAuth">&times;</span>
+            <h3 id="authTitle">สมัครสมาชิก / เข้าสู่ระบบ</h3>
+
+            <!-- Sign Up Form -->
+            <div id="signUpForm">
+                <label>ชื่อ</label>
+                <input type="text" id="firstName" placeholder="ชื่อ">
+                <label>นามสกุล</label>
+                <input type="text" id="lastName" placeholder="นามสกุล">
+                <label>อีเมล</label>
+                <input type="email" id="email" placeholder="อีเมล">
+                <label>Password</label>
+                <input type="password" id="password" placeholder="รหัสผ่าน">
+                <label>Confirm Password</label>
+                <input type="password" id="confirmPassword" placeholder="ยืนยันรหัสผ่าน">
+                <button class="btn" onclick="register()">สมัครสมาชิก</button>
+                <p style="margin-top:10px;">มีบัญชีอยู่แล้ว? <a href="#" onclick="switchToSignIn()">เข้าสู่ระบบ</a></p>
+            </div>
+
+            <!-- Sign In Form -->
+            <div id="signInForm" style="display:none;">
+                <label>อีเมล</label>
+                <input type="email" id="loginEmail" placeholder="อีเมล">
+                <label>Password</label>
+                <input type="password" id="loginPassword" placeholder="รหัสผ่าน">
+                <button class="btn" onclick="login()">เข้าสู่ระบบ</button>
+                <p style="margin-top:10px;">ยังไม่มีบัญชี? <a href="#" onclick="switchToSignUp()">สมัครสมาชิก</a></p>
+            </div>
+        </div>
+    </div>
+
+    <nav>
+        <span id="userGreeting"></span>
+        <button id="loginBtn" onclick="showAuthModal()">Login/Signup</button>
+        <button id="logoutBtn" style="display:none;" onclick="logout()">Logout</button>
+    </nav>
+
+    <script>
+        // สร้างห้อง 20 ห้อง พร้อมรูปภาพ
+        const rooms = [];
+        const detailsText = "WI-FI ฟรี, โทรทัศน์, ตู้เย็น, ที่จอดรถฟรี";
+
+        const roomImages = [
+            "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRseSabQm_JOqT3vv7T3m13kOhTHp42CLhLcQ&s", // ห้อง 1
+            "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ2Lt2z7qXT7gewTlVBvCviVOC5vfD86v5G0g&s", // ห้อง 2
+            "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSOHjco65FNz9XP00uwMTmSzKHNo7d4e68oGQ&s",
+            "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ3WtjPFI3PiY3dpWTwieg4xqLY1ZzWaSWF9g&s",
+            "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ2Lt2z7qXT7gewTlVBvCviVOC5vfD86v5G0g&s",
+            "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ3WtjPFI3PiY3dpWTwieg4xqLY1ZzWaSWF9g&s",
+            "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSOHjco65FNz9XP00uwMTmSzKHNo7d4e68oGQ&s",
+            "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSZ8LdHv-RxYizWgEkPmUetw4tnr5_k7r0uslja8m0C8ayNcY8-hTCdQiIuDIVeGtXDa48&usqp=CAU",
+            "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTO1Re_A-o2zaHEg02EhEXKfZcqhZe9Hx4tUGb7Gu6P3zWKnuNDeMJv9Qg_H-vSfGF9FtI&usqp=CAU",
+            "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS3ilM3ZhtHUECOBbCTG6XmAc9ZSkrcxQaJsA&s",
+            "https://www.chuwab.com/images/hotel/5/24/49424/49424_large_202109171454440.jpg",
+            "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQrC49PglN6ddkaJWBkDxo21Qd4lLN2QB8x8U4X-bmsig3XZpmVlys6_9eSqGa0yL-OxuE&usqp=CAU",
+            "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSU5DgIqzIt5osURbhpptTJyw0aAaVQKVOtCKYvMuDHNeuY9KIJPRAY6Us8A8a41J-KLVc&usqp=CAU",
+            "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQm3LJehWkVfnF83153g7Ltyq6FXou1-BUHaSdlGdEU-xx94Ug-UGxz2_6E2VMT5HxqL0A&usqp=CAU",
+            "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcStCOeXIHddWvhU46rAjYYSvj86Nc61PT5QAeju1gryNEvPryu8iH2tjk2F30HgjAwOZ4g&usqp=CAU",
+            "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRdqtICp3S6zfW2XtOJgk1Hq3rJs2zS0eZqtFA4PfYsnljwfvn9u_p0CguwwcMPLHJrhs0&usqp=CAU",
+            "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ3WtjPFI3PiY3dpWTwieg4xqLY1ZzWaSWF9g&s",
+            "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS3ilM3ZhtHUECOBbCTG6XmAc9ZSkrcxQaJsA&s",
+            "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRdqtICp3S6zfW2XtOJgk1Hq3rJs2zS0eZqtFA4PfYsnljwfvn9u_p0CguwwcMPLHJrhs0&usqp=CAU",
+            "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTO1Re_A-o2zaHEg02EhEXKfZcqhZe9Hx4tUGb7Gu6P3zWKnuNDeMJv9Qg_H-vSfGF9FtI&usqp=CAU"
+        ];
+
+        for (let i = 1; i <= 20; i++) {
+            rooms.push({
+                id: i,
+                name: `ห้องหมายเลข ${i}`,
+                img: roomImages[i - 1],
+                price: 100,
+                status: (i % 5 === 0 ? "ไม่ว่าง" : "ว่าง"),
+                details: detailsText
+            });
+        }
+
+        const roomsDiv = document.getElementById('rooms');
+        rooms.forEach(room => {
+            let div = document.createElement('div');
+            div.className = 'room-card';
+            div.innerHTML = `
+                <img src="${room.img}">
+                <h4>${room.name}</h4>
+                <p>สถานะ: ${room.status}</p>
+                <button ${room.status === "ไม่ว่าง" ? "disabled" : ""} onclick="showDetail(${room.id})">
+                    ${room.status === "ไม่ว่าง" ? "ไม่ว่าง" : "รายละเอียด"}
+                </button>
+            `;
+            roomsDiv.appendChild(div);
+        });
+
+        let selectedRoom = null;
+
+        function showDetail(id) {
+            selectedRoom = rooms.find(r => r.id === id);
+            document.getElementById('roomName').innerText = selectedRoom.name;
+            document.getElementById('roomImg').src = selectedRoom.img;
+            document.getElementById('roomPrice').innerText = selectedRoom.price;
+            document.getElementById('roomDetails').innerText = selectedRoom.details;
+            document.getElementById('hours').value = 1;
+            document.getElementById('bookBtn').disabled = (selectedRoom.status === "ไม่ว่าง");
+            document.getElementById('detailModal').style.display = 'block';
+        }
+
+        document.getElementById('closeDetail').onclick = () => {
+            document.getElementById('detailModal').style.display = 'none';
+        };
+        document.getElementById('closeReceipt').onclick = () => {
+            document.getElementById('receiptModal').style.display = 'none';
+        };
+
+        // ระบบผู้ใช้
+        let currentUser = JSON.parse(localStorage.getItem('currentUser')) || null;
+        updateHeader();
+
+        function updateHeader() {
+            const userGreeting = document.getElementById('userGreeting');
+            const loginBtn = document.getElementById('loginBtn');
+            const logoutBtn = document.getElementById('logoutBtn');
+
+            if (currentUser) {
+                userGreeting.innerText = `สวัสดี, ${currentUser.firstName}`;
+                loginBtn.style.display = 'none';
+                logoutBtn.style.display = 'inline-block';
+            } else {
+                userGreeting.innerText = '';
+                loginBtn.style.display = 'inline-block';
+                logoutBtn.style.display = 'none';
+            }
+        }
+
+        function logout() {
+            currentUser = null;
+            localStorage.removeItem('currentUser');
+            updateHeader();
+            alert("ออกจากระบบเรียบร้อย");
+        }
+
+        function showAuthModal() {
+            document.getElementById('authModal').style.display = 'block';
+            switchToSignUp();
+        }
+
+        document.getElementById('closeAuth').onclick = () => {
+            document.getElementById('authModal').style.display = 'none';
+        };
+
+        function switchToSignIn() {
+            document.getElementById('signUpForm').style.display = 'none';
+            document.getElementById('signInForm').style.display = 'block';
+            document.getElementById('authTitle').innerText = "เข้าสู่ระบบ";
+        }
+
+        function switchToSignUp() {
+            document.getElementById('signUpForm').style.display = 'block';
+            document.getElementById('signInForm').style.display = 'none';
+            document.getElementById('authTitle').innerText = "สมัครสมาชิก";
+        }
+
+        function register() {
+            const f = document.getElementById('firstName').value.trim();
+            const l = document.getElementById('lastName').value.trim();
+            const e = document.getElementById('email').value.trim();
+            const p = document.getElementById('password').value;
+            const cp = document.getElementById('confirmPassword').value;
+
+            if (!f || !l || !e || !p || !cp) {
+                alert("กรุณากรอกทุกช่อง");
+                return;
+            }
+            if (p !== cp) {
+                alert("รหัสผ่านไม่ตรงกัน");
+                return;
+            }
+
+            let users = JSON.parse(localStorage.getItem('users')) || [];
+            if (users.find(u => u.email === e)) {
+                alert("อีเมลนี้ถูกใช้งานแล้ว");
+                return;
+            }
+
+            const newUser = { firstName: f, lastName: l, email: e, password: p };
+            users.push(newUser);
+            localStorage.setItem('users', JSON.stringify(users));
+            alert(`สมัครสมาชิกเรียบร้อย!\nชื่อ: ${f} ${l}\nอีเมล: ${e}`);
+            document.getElementById('authModal').style.display = 'none';
+        }
+
+        function login() {
+            const e = document.getElementById('loginEmail').value.trim();
+            const p = document.getElementById('loginPassword').value;
+
+            let users = JSON.parse(localStorage.getItem('users')) || [];
+            const user = users.find(u => u.email === e && u.password === p);
+
+            if (!user) {
+                alert("อีเมลหรือรหัสผ่านไม่ถูกต้อง");
+                return;
+            }
+
+            currentUser = user;
+            localStorage.setItem('currentUser', JSON.stringify(currentUser));
+            updateHeader();
+            alert(`เข้าสู่ระบบเรียบร้อย!\nสวัสดี ${user.firstName}`);
+            document.getElementById('authModal').style.display = 'none';
+        }
+
+        function bookRoom() {
+            if (!currentUser) {
+                alert("กรุณาเข้าสู่ระบบก่อนทำการจอง");
+                showAuthModal();
+                return;
+            }
+
+            let hours = parseInt(document.getElementById('hours').value);
+            let totalPrice = selectedRoom.price * hours;
+            document.getElementById('receiptText').innerHTML = `
+                ห้อง: ${selectedRoom.name}<br>
+                จำนวนชั่วโมง: ${hours} ชั่วโมง<br>
+                ราคา/ชั่วโมง: ${selectedRoom.price} บาท<br>
+                รวมราคา: ${totalPrice} บาท<br>
+                สิ่งอำนวยความสะดวก: ${selectedRoom.details}<br>
+                สถานะ: ${selectedRoom.status}<br>
+                ผู้จอง: ${currentUser.firstName} ${currentUser.lastName}
+            `;
+            document.getElementById('detailModal').style.display = 'none';
+            document.getElementById('receiptModal').style.display = 'block';
+        }
+    </script>
+
+</body>
+</html>
